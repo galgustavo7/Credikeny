@@ -2,14 +2,15 @@ import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
-import type { DatabaseSchema, Usuario, Credito, Pago, Factura, MovimientoTesoreria } from './types';
+import { encryptPii } from './crypto.ts';
+import type { DatabaseSchema, Usuario, Credito, Pago, Factura, MovimientoTesoreria } from './types.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'keny-store.json');
 
 function buildSeedData(): DatabaseSchema {
-  const adminPass = bcrypt.hashSync('AdminKeny2026!', 10);
-  const demoPass = bcrypt.hashSync('Keny2026!', 10);
+  const adminPass = bcrypt.hashSync('AdminKeny2026!', 12);
+  const demoPass = bcrypt.hashSync('Keny2026!', 12);
 
   const adminId = 'usr-admin-001';
   const analistaId = 'usr-admin-002';
@@ -23,7 +24,8 @@ function buildSeedData(): DatabaseSchema {
       id: adminId,
       nombre: 'Keny Rodríguez',
       email: 'admin@polloskeny.com',
-      telefono: '+52 55 4120 8800',
+      telefono: '',
+      telefonoCifrado: encryptPii('+52 55 4120 8800'),
       granja: 'Corporativo Pollos Keny',
       ubicacion: 'Jalisco, MX',
       passwordHash: adminPass,
@@ -35,7 +37,8 @@ function buildSeedData(): DatabaseSchema {
       id: analistaId,
       nombre: 'Sofía Herrera',
       email: 'analista@polloskeny.com',
-      telefono: '+52 33 8821 4410',
+      telefono: '',
+      telefonoCifrado: encryptPii('+52 33 8821 4410'),
       granja: 'Mesa de Riesgo Agropecuario',
       ubicacion: 'Guadalajara, MX',
       passwordHash: demoPass,
@@ -47,7 +50,8 @@ function buildSeedData(): DatabaseSchema {
       id: mariaId,
       nombre: 'María Elena Vásquez',
       email: 'maria.granja@polloskeny.com',
-      telefono: '+52 442 518 2201',
+      telefono: '',
+      telefonoCifrado: encryptPii('+52 442 518 2201'),
       granja: 'Granja El Amanecer',
       ubicacion: 'Querétaro, MX',
       passwordHash: demoPass,
@@ -59,7 +63,8 @@ function buildSeedData(): DatabaseSchema {
       id: carlosId,
       nombre: 'Carlos Mendoza',
       email: 'carlos.porcinos@polloskeny.com',
-      telefono: '+52 477 601 9340',
+      telefono: '',
+      telefonoCifrado: encryptPii('+52 477 601 9340'),
       granja: 'Porcícola San Marcos',
       ubicacion: 'Guanajuato, MX',
       passwordHash: demoPass,
@@ -71,7 +76,8 @@ function buildSeedData(): DatabaseSchema {
       id: luciaId,
       nombre: 'Lucía Ramírez',
       email: 'lucia.avicola@polloskeny.com',
-      telefono: '+52 222 490 7731',
+      telefono: '',
+      telefonoCifrado: encryptPii('+52 222 490 7731'),
       granja: 'Avícola La Esperanza',
       ubicacion: 'Puebla, MX',
       passwordHash: demoPass,
@@ -83,7 +89,8 @@ function buildSeedData(): DatabaseSchema {
       id: robertoId,
       nombre: 'Roberto Torres',
       email: 'roberto.campo@polloskeny.com',
-      telefono: '+52 961 312 4099',
+      telefono: '',
+      telefonoCifrado: encryptPii('+52 961 312 4099'),
       granja: 'Finca Los Robles',
       ubicacion: 'Chiapas, MX',
       passwordHash: demoPass,
@@ -339,6 +346,7 @@ function buildSeedData(): DatabaseSchema {
     pagos,
     facturas,
     tesoreria,
+    auditLogs: [],
   };
 }
 
@@ -353,6 +361,21 @@ class Store {
       try {
         const raw = fs.readFileSync(DB_FILE, 'utf8');
         this.data = JSON.parse(raw) as DatabaseSchema;
+        let migrated = false;
+        if (!Array.isArray(this.data.auditLogs)) {
+          this.data.auditLogs = [];
+          migrated = true;
+        }
+        for (const u of this.data.usuarios) {
+          if (u.telefono && !u.telefonoCifrado) {
+            u.telefonoCifrado = encryptPii(u.telefono);
+            u.telefono = '';
+            migrated = true;
+          }
+        }
+        if (migrated) {
+          this.save();
+        }
       } catch {
         this.data = buildSeedData();
         this.save();

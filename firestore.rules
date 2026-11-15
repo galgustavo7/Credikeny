@@ -1,0 +1,212 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'galgustavo7@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrapAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'nombre', 'granja', 'ubicacion', 'rol', 'creadoEn'])
+        && data.keys().hasOnly(['uid', 'nombre', 'granja', 'ubicacion', 'rol', 'creadoEn'])
+        && isValidId(data.uid)
+        && data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 120
+        && data.granja is string && data.granja.size() >= 2 && data.granja.size() <= 120
+        && data.ubicacion is string && data.ubicacion.size() >= 2 && data.ubicacion.size() <= 120
+        && data.rol in ['SUPER_ADMIN', 'ADMIN', 'EMPRENDEDOR']
+        && data.creadoEn is string && data.creadoEn.size() >= 10 && data.creadoEn.size() <= 40;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'telefono', 'emailVerificado', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'telefono', 'emailVerificado', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.telefono is string && data.telefono.size() <= 40
+        && data.emailVerificado is bool
+        && data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 40;
+    }
+
+    function isValidCredito(data) {
+      return data.keys().hasAll([
+          'id', 'usuarioId', 'tipo', 'cantidadAnimales', 'montoSolicitado',
+          'tasaInteres', 'plazoMeses', 'totalPagar', 'montoPagado', 'estado',
+          'descripcion', 'fechaSolicitud'
+        ])
+        && data.keys().hasOnly([
+          'id', 'usuarioId', 'tipo', 'cantidadAnimales', 'montoSolicitado',
+          'tasaInteres', 'plazoMeses', 'totalPagar', 'montoPagado', 'estado',
+          'descripcion', 'motivoRechazo', 'facturaNumero', 'fechaSolicitud',
+          'fechaAprobacion', 'fechaVencimiento'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.usuarioId)
+        && data.tipo in ['POLLOS', 'CERDOS']
+        && data.cantidadAnimales is number && data.cantidadAnimales > 0
+        && data.montoSolicitado is number && data.montoSolicitado >= 200 && data.montoSolicitado <= 50000
+        && data.tasaInteres is number && data.tasaInteres >= 0 && data.tasaInteres <= 40
+        && data.plazoMeses is number && data.plazoMeses >= 1 && data.plazoMeses <= 24
+        && data.totalPagar is number && data.totalPagar >= data.montoSolicitado
+        && data.montoPagado is number && data.montoPagado >= 0 && data.montoPagado <= data.totalPagar
+        && data.estado in ['EN_REVISION', 'APROBADO', 'PAGADO', 'RECHAZADO']
+        && data.descripcion is string && data.descripcion.size() >= 3 && data.descripcion.size() <= 600
+        && data.fechaSolicitud is string && data.fechaSolicitud.size() >= 10 && data.fechaSolicitud.size() <= 40;
+    }
+
+    function isValidPago(data) {
+      return data.keys().hasAll(['id', 'creditoId', 'usuarioId', 'monto', 'metodo', 'referencia', 'fechaPago'])
+        && data.keys().hasOnly(['id', 'creditoId', 'usuarioId', 'monto', 'metodo', 'referencia', 'notas', 'fechaPago'])
+        && isValidId(data.id)
+        && isValidId(data.creditoId)
+        && isValidId(data.usuarioId)
+        && data.monto is number && data.monto > 0
+        && data.metodo in ['TRANSFERENCIA', 'EFECTIVO', 'DEPOSITO', 'USDC']
+        && data.referencia is string && data.referencia.size() >= 1 && data.referencia.size() <= 120
+        && data.fechaPago is string && data.fechaPago.size() >= 10 && data.fechaPago.size() <= 40;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'usuarioId', 'accion', 'creadoEn'])
+        && data.keys().hasOnly(['id', 'usuarioId', 'accion', 'creadoEn'])
+        && isValidId(data.id)
+        && isValidId(data.usuarioId)
+        && data.accion is string && data.accion.size() >= 2 && data.accion.size() <= 80
+        && data.creadoEn is string && data.creadoEn.size() >= 10 && data.creadoEn.size() <= 40;
+    }
+
+    // Admins collection (never self-writable by non-admins)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create, update, delete: if isValidId(userId) && isBootstrapAdmin();
+    }
+
+    // Public/operational user profile (no PII email/phone stored here)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(userId) && isVerified() && isValidUserPublic(incoming())
+        && incoming().uid == userId
+        && (
+          (isOwner(userId) && incoming().rol == 'EMPRENDEDOR') ||
+          isAdmin()
+        );
+      allow update: if isValidId(userId) && isVerified() && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().creadoEn == existing().creadoEn
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().rol == existing().rol
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'granja', 'ubicacion'])
+          )
+        );
+      allow delete: if false;
+
+      // Isolated PII subcollection (email, phone, verification state)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId) && docId == 'info' && isVerified()
+          && isValidUserPrivate(incoming())
+          && incoming().uid == userId
+          && (isOwner(userId) || isAdmin());
+        allow update: if isValidId(userId) && docId == 'info' && isVerified()
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'telefono', 'emailVerificado', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // Credits & nested Payments (Master Gate)
+    match /creditos/{creditoId} {
+      allow get: if isValidId(creditoId) && isSignedIn() && (existing().usuarioId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.usuarioId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isValidId(creditoId) && isVerified() && isValidCredito(incoming())
+        && incoming().id == creditoId
+        && incoming().usuarioId == request.auth.uid
+        && incoming().estado == 'EN_REVISION'
+        && incoming().montoPagado == 0;
+      allow update: if isValidId(creditoId) && isVerified() && isValidCredito(incoming())
+        && incoming().id == existing().id
+        && incoming().usuarioId == existing().usuarioId
+        && incoming().fechaSolicitud == existing().fechaSolicitud
+        && (
+          isAdmin() ||
+          (
+            existing().usuarioId == request.auth.uid
+            && existing().estado == 'APROBADO'
+            && incoming().estado in ['APROBADO', 'PAGADO']
+            && incoming().montoPagado >= existing().montoPagado
+            && incoming().diff(existing()).affectedKeys().hasOnly(['montoPagado', 'estado'])
+          )
+        );
+      allow delete: if false;
+
+      match /pagos/{pagoId} {
+        allow get: if isValidId(creditoId) && isValidId(pagoId) && isSignedIn() && (
+          get(/databases/$(database)/documents/creditos/$(creditoId)).data.usuarioId == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(creditoId) && isSignedIn() && (
+          resource.data.usuarioId == request.auth.uid || isBootstrapAdmin()
+        );
+        allow create: if isValidId(creditoId) && isValidId(pagoId) && isVerified()
+          && isValidPago(incoming())
+          && incoming().id == pagoId
+          && incoming().creditoId == creditoId
+          && incoming().usuarioId == request.auth.uid
+          && exists(/databases/$(database)/documents/creditos/$(creditoId))
+          && get(/databases/$(database)/documents/creditos/$(creditoId)).data.usuarioId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Append-only security audit logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().usuarioId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.usuarioId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isValidId(logId) && isVerified() && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().usuarioId == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

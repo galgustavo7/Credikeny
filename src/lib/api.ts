@@ -51,6 +51,19 @@ export const api = {
     });
   },
 
+  firebaseSession(payload: {
+    idToken: string;
+    nombre?: string;
+    granja?: string;
+    ubicacion?: string;
+    telefono?: string;
+  }) {
+    return request<{ token: string; usuario: Usuario }>('/auth/firebase', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   register(payload: {
     nombre: string;
     email: string;

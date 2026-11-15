@@ -11,7 +11,7 @@ export function AuthView({
 }: {
   onNotify: (type: 'success' | 'error', text: string) => void;
 }) {
-  const { login, register } = useAuth();
+  const { login, loginWithGoogle, register } = useAuth();
   const [mode, setMode] = useState<AuthMode>('login');
   const [submitting, setSubmitting] = useState(false);
   const [imgError, setImgError] = useState(false);
@@ -42,6 +42,18 @@ export function AuthView({
     try {
       await login(loginEmail, loginPassword);
       onNotify('success', 'Sesión iniciada correctamente.');
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleAuth = async () => {
+    setSubmitting(true);
+    try {
+      await loginWithGoogle();
+      onNotify('success', 'Sesión iniciada con Google.');
     } catch (err) {
       onNotify('error', (err as Error).message);
     } finally {
@@ -298,6 +310,44 @@ export function AuthView({
                 <span>{submitting ? 'Verificando...' : 'Entrar a Pollos Keny'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+
+              <div className="relative py-2">
+                <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                  <div className="w-full border-t border-slate-200 dark:border-white/[0.08]" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-white dark:bg-[#06090B] px-3 text-slate-400 dark:text-slate-500">
+                    o continúa con tu cuenta
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleAuth}
+                disabled={submitting}
+                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 bg-white dark:bg-[#111619] hover:bg-slate-50 dark:hover:bg-[#182024] border border-slate-300 dark:border-white/[0.12] disabled:opacity-60 text-slate-800 dark:text-slate-100 text-sm font-medium rounded-xl transition-colors whitespace-nowrap"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.18 7.21 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.03 14.02c-.25-.73-.39-1.52-.39-2.32s.14-1.59.39-2.32V6.24H1.03A11.98 11.98 0 0 0 0 11.7c0 1.94.46 3.77 1.03 5.46l4-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.03 6.24l4 3.14c.98-2.94 3.73-5.13 6.97-5.13Z"
+                  />
+                </svg>
+                <span>Continuar con Google</span>
+              </button>
             </form>
           )}
 
@@ -385,6 +435,44 @@ export function AuthView({
               >
                 <span>{submitting ? 'Creando cuenta...' : 'Registrar granja'}</span>
                 <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                  <div className="w-full border-t border-slate-200 dark:border-white/[0.08]" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-white dark:bg-[#06090B] px-3 text-slate-400 dark:text-slate-500">
+                    o regístrate rápido con
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleAuth}
+                disabled={submitting}
+                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 bg-white dark:bg-[#111619] hover:bg-slate-50 dark:hover:bg-[#182024] border border-slate-300 dark:border-white/[0.12] disabled:opacity-60 text-slate-800 dark:text-slate-100 text-sm font-medium rounded-xl transition-colors whitespace-nowrap"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.18 7.21 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.03 14.02c-.25-.73-.39-1.52-.39-2.32s.14-1.59.39-2.32V6.24H1.03A11.98 11.98 0 0 0 0 11.7c0 1.94.46 3.77 1.03 5.46l4-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.03 6.24l4 3.14c.98-2.94 3.73-5.13 6.97-5.13Z"
+                  />
+                </svg>
+                <span>Continuar con Google</span>
               </button>
             </form>
           )}

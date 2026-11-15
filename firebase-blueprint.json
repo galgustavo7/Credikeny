@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Perfil operativo del emprendedor o administrador sin datos sensibles PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identificador único de Firebase Auth",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nombre": {
+          "type": "string",
+          "description": "Nombre completo del usuario",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "granja": {
+          "type": "string",
+          "description": "Nombre de la granja avícola o porcícola",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ubicacion": {
+          "type": "string",
+          "description": "Ciudad o estado de operación",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "rol": {
+          "type": "string",
+          "description": "Rol asignado al usuario",
+          "enum": ["SUPER_ADMIN", "ADMIN", "EMPRENDEDOR"]
+        },
+        "creadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": ["uid", "nombre", "granja", "ubicacion", "rol", "creadoEn"]
+    },
+    "UserPrivatePii": {
+      "title": "UserPrivatePii",
+      "description": "Información personal identificable (PII) aislada del usuario.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "telefono": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "emailVerificado": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": ["uid", "email", "telefono", "emailVerificado", "updatedAt"]
+    },
+    "Credito": {
+      "title": "Credito",
+      "description": "Solicitud o financiamiento activo avícola/porcícola vinculado a un emprendedor.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usuarioId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["POLLOS", "CERDOS"]
+        },
+        "cantidadAnimales": {
+          "type": "number"
+        },
+        "montoSolicitado": {
+          "type": "number"
+        },
+        "tasaInteres": {
+          "type": "number"
+        },
+        "plazoMeses": {
+          "type": "number"
+        },
+        "totalPagar": {
+          "type": "number"
+        },
+        "montoPagado": {
+          "type": "number"
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["EN_REVISION", "APROBADO", "PAGADO", "RECHAZADO"]
+        },
+        "descripcion": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "fechaSolicitud": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "usuarioId",
+        "tipo",
+        "cantidadAnimales",
+        "montoSolicitado",
+        "tasaInteres",
+        "plazoMeses",
+        "totalPagar",
+        "montoPagado",
+        "estado",
+        "descripcion",
+        "fechaSolicitud"
+      ]
+    },
+    "Pago": {
+      "title": "Pago",
+      "description": "Abono registrado contra un crédito productivo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creditoId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usuarioId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "monto": {
+          "type": "number"
+        },
+        "metodo": {
+          "type": "string",
+          "enum": ["TRANSFERENCIA", "EFECTIVO", "DEPOSITO", "USDC"]
+        },
+        "referencia": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "fechaPago": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": ["id", "creditoId", "usuarioId", "monto", "metodo", "referencia", "fechaPago"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Registro confiable de privilegios administrativos.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rol": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN", "ADMIN"]
+        },
+        "asignadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": ["uid", "rol", "asignadoEn"]
+    },
+    "SecurityAuditLog": {
+      "title": "SecurityAuditLog",
+      "description": "Bitácora inmutable de eventos de autenticación y seguridad.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "usuarioId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accion": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "creadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      },
+      "required": ["id", "usuarioId", "accion", "creadoEn"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Perfil operativo público/interno del usuario sin PII sensible."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivatePii" },
+      "description": "Datos PII sensibles aislados (correo, teléfono, estado de verificación)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Colección de administradores autorizados."
+    },
+    "/creditos/{creditoId}": {
+      "schema": { "$ref": "#/entities/Credito" },
+      "description": "Créditos avícolas y porcícolas de emprendedores."
+    },
+    "/creditos/{creditoId}/pagos/{pagoId}": {
+      "schema": { "$ref": "#/entities/Pago" },
+      "description": "Subcolección de abonos vinculados a cada crédito."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityAuditLog" },
+      "description": "Eventos de auditoría de sesión y resguardo de identidad."
+    }
+  }
+}

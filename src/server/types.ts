@@ -5,9 +5,11 @@ export type MetodoPago = 'TRANSFERENCIA' | 'EFECTIVO' | 'DEPOSITO' | 'USDC';
 
 export interface Usuario {
   id: string;
+  firebaseUid?: string;
   nombre: string;
   email: string;
   telefono: string;
+  telefonoCifrado?: string;
   granja: string;
   ubicacion: string;
   passwordHash: string;
@@ -79,6 +81,17 @@ export interface MovimientoTesoreria {
   fecha: string;
 }
 
+export interface SecurityAuditLog {
+  id: string;
+  usuarioId: string | null;
+  emailHmac?: string;
+  accion: string;
+  resultado: 'EXITO' | 'DENEGADO' | 'ERROR';
+  ipHmac?: string;
+  detalle?: string;
+  creadoEn: string;
+}
+
 export interface DatabaseSchema {
   usuarios: Usuario[];
   verificaciones: EmailVerificationToken[];
@@ -86,6 +99,7 @@ export interface DatabaseSchema {
   pagos: Pago[];
   facturas: Factura[];
   tesoreria: MovimientoTesoreria[];
+  auditLogs: SecurityAuditLog[];
 }
 
 export interface JwtPayload {

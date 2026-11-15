@@ -1,15 +1,13 @@
-import { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { db } from './db';
-import type { JwtPayload, RolUsuario } from './types';
+import { db } from './db.ts';
+import type { JwtPayload, RolUsuario } from './types.ts';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'keny_dev_secret_change_in_production';
 
-declare global {
-  namespace Express {
-    interface Request {
-      usuario?: JwtPayload;
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    usuario?: JwtPayload;
   }
 }
 

@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
-import type { Credito, Factura, Pago, Usuario } from './types';
+import { decryptPii } from './crypto.ts';
+import type { Credito, Factura, Pago, Usuario } from './types.ts';
 
 function formatMoney(value: number): string {
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
@@ -45,9 +46,10 @@ export function generateInvoicePdfBuffer(
     const topY = 122;
     doc.fillColor('#64748B').fontSize(9).font('Helvetica-Bold').text('EMPRENDEDOR / GRANJA', 48, topY);
     doc.fillColor('#0F172A').fontSize(11).font('Helvetica-Bold').text(usuario.nombre, 48, topY + 15);
+    const telefonoVisible = decryptPii(usuario.telefonoCifrado || usuario.telefono) || 'No especificado';
     doc.fillColor('#334155').fontSize(10).font('Helvetica')
       .text(usuario.granja || 'Unidad Productiva', 48, topY + 31)
-      .text(`${usuario.email} · ${usuario.telefono}`, 48, topY + 45)
+      .text(`${usuario.email} · ${telefonoVisible}`, 48, topY + 45)
       .text(usuario.ubicacion || 'México', 48, topY + 59);
 
     doc.fillColor('#64748B').fontSize(9).font('Helvetica-Bold').text('DETALLES DE EMISIÓN', 350, topY);

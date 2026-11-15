@@ -1,11 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { api, getStoredToken, setStoredToken } from '../lib/api';
+import { auth, googleAuthProvider, syncUserToFirestore } from '../lib/firebase';
 import type { Usuario } from '../types';
 
 interface AuthContextValue {
   usuario: Usuario | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   register: (payload: {
     nombre: string;
     email: string;
@@ -52,6 +55,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUsuario(res.usuario);
   };
 
+  const loginWithGoogle = async () => {
+    const credential = await signInWithPopup(auth, googleAuthProvider);
+    const idToken = await credential.user.getIdToken();
+    const res = await api.firebaseSession({
+      idToken,
+      nombre: credential.user.displayName || undefined,
+    });
+    setStoredToken(res.token);
+    setUsuario(res.usuario);
+    try {
+      await syncUserToFirestore(credential.user.uid, res.usuario);
+    } catch {
+      // Diagnostic error already logged inside syncUserToFirestore
+    }
+  };
+
   const register = async (payload: {
     nombre: string;
     email: string;
@@ -72,10 +91,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     setStoredToken(null);
     setUsuario(null);
+    void signOut(auth).catch(() => {});
   };
 
   return (
-    <AuthContext.Provider value={{ usuario, loading, login, register, refreshUser, logout }}>
+    <AuthContext.Provider value={{ usuario, loading, login, loginWithGoogle, register, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,20 +1,52 @@
-import { Router, Request, Response } from 'express';
+import { Router } from 'express';
+import type { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { v4 as uuid } from 'uuid';
-import { db } from './db';
-import { authMiddleware, requiereEmailVerificado, signToken, soloAdmin } from './auth';
-import { generateInvoicePdfBuffer } from './pdf';
-import type { Credito, MetodoPago, TipoCredito, Usuario } from './types';
+import { db } from './db.ts';
+import { authMiddleware, requiereEmailVerificado, signToken, soloAdmin } from './auth.ts';
+import { blindIndex, decryptPii, encryptPii } from './crypto.ts';
+import { adminAuth } from './firebase-admin.ts';
+import { generateInvoicePdfBuffer } from './pdf.ts';
+import type { Credito, DatabaseSchema, MetodoPago, RolUsuario, TipoCredito, Usuario } from './types.ts';
 
 const router = Router();
+const BOOTSTRAP_ADMIN_EMAILS = new Set(['galgustavo7@gmail.com', 'admin@polloskeny.com']);
+
+function recordAudit(
+  store: DatabaseSchema,
+  params: {
+    usuarioId: string | null;
+    email?: string;
+    accion: string;
+    resultado: 'EXITO' | 'DENEGADO' | 'ERROR';
+    req: Request;
+    detalle?: string;
+  }
+) {
+  const clientIp = params.req.ip || params.req.socket?.remoteAddress || 'unknown';
+  store.auditLogs.unshift({
+    id: uuid(),
+    usuarioId: params.usuarioId,
+    emailHmac: params.email ? blindIndex(params.email) : undefined,
+    accion: params.accion,
+    resultado: params.resultado,
+    ipHmac: blindIndex(clientIp),
+    detalle: params.detalle,
+    creadoEn: new Date().toISOString(),
+  });
+  if (store.auditLogs.length > 1000) {
+    store.auditLogs.length = 1000;
+  }
+}
 
 function sanitizeUser(u: Usuario) {
+  const telefono = decryptPii(u.telefonoCifrado || u.telefono) || 'No especificado';
   return {
     id: u.id,
     nombre: u.nombre,
     email: u.email,
-    telefono: u.telefono,
+    telefono,
     granja: u.granja,
     ubicacion: u.ubicacion,
     rol: u.rol,
@@ -40,7 +72,7 @@ function enrichCredito(c: Credito) {
           id: usuario.id,
           nombre: usuario.nombre,
           email: usuario.email,
-          telefono: usuario.telefono,
+          telefono: decryptPii(usuario.telefonoCifrado || usuario.telefono) || 'No especificado',
           granja: usuario.granja,
           ubicacion: usuario.ubicacion,
         }
@@ -82,7 +114,7 @@ router.post('/auth/register', async (req: Request, res: Response) => {
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, 12);
     const rawToken = crypto.randomBytes(24).toString('hex');
     const tokenHash = await bcrypt.hash(rawToken, 8);
     const userId = `usr-${uuid().slice(0, 8)}`;
@@ -91,7 +123,8 @@ router.post('/auth/register', async (req: Request, res: Response) => {
       id: userId,
       nombre: nombre.trim(),
       email: normalizedEmail,
-      telefono: telefono?.trim() || 'No especificado',
+      telefono: '',
+      telefonoCifrado: encryptPii(telefono?.trim() || 'No especificado'),
       granja: granja?.trim() || 'Granja Independiente',
       ubicacion: ubicacion?.trim() || 'México',
       passwordHash,
@@ -110,6 +143,13 @@ router.post('/auth/register', async (req: Request, res: Response) => {
         expiraEn: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         usado: false,
         creadoEn: new Date().toISOString(),
+      });
+      recordAudit(store, {
+        usuarioId: userId,
+        email: normalizedEmail,
+        accion: 'REGISTRO_USUARIO',
+        resultado: 'EXITO',
+        req,
       });
     });
 
@@ -145,15 +185,45 @@ router.post('/auth/login', async (req: Request, res: Response) => {
     const normalizedEmail = email.trim().toLowerCase();
     const user = db.read().usuarios.find((u) => u.email.toLowerCase() === normalizedEmail);
     if (!user) {
+      db.mutate((store) => {
+        recordAudit(store, {
+          usuarioId: null,
+          email: normalizedEmail,
+          accion: 'LOGIN_PASSWORD',
+          resultado: 'DENEGADO',
+          req,
+          detalle: 'Usuario no registrado',
+        });
+      });
       res.status(401).json({ error: 'Credenciales incorrectas.' });
       return;
     }
 
-    const valid = await bcrypt.compare(password, user.passwordHash);
+    const valid = user.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
     if (!valid) {
+      db.mutate((store) => {
+        recordAudit(store, {
+          usuarioId: user.id,
+          email: normalizedEmail,
+          accion: 'LOGIN_PASSWORD',
+          resultado: 'DENEGADO',
+          req,
+          detalle: 'Contraseña inválida',
+        });
+      });
       res.status(401).json({ error: 'Credenciales incorrectas.' });
       return;
     }
+
+    db.mutate((store) => {
+      recordAudit(store, {
+        usuarioId: user.id,
+        email: normalizedEmail,
+        accion: 'LOGIN_PASSWORD',
+        resultado: 'EXITO',
+        req,
+      });
+    });
 
     const token = signToken({
       userId: user.id,
@@ -168,6 +238,89 @@ router.post('/auth/login', async (req: Request, res: Response) => {
     });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+router.post('/auth/firebase', async (req: Request, res: Response) => {
+  try {
+    const { idToken, nombre, granja, ubicacion, telefono } = req.body as {
+      idToken?: string;
+      nombre?: string;
+      granja?: string;
+      ubicacion?: string;
+      telefono?: string;
+    };
+
+    if (!idToken) {
+      res.status(400).json({ error: 'Token de autenticación requerido.' });
+      return;
+    }
+
+    const decoded = await adminAuth.verifyIdToken(idToken);
+    if (!decoded.email) {
+      res.status(400).json({ error: 'La cuenta de Google no proporcionó un correo electrónico.' });
+      return;
+    }
+
+    const normalizedEmail = decoded.email.trim().toLowerCase();
+    const isBootstrapAdmin = BOOTSTRAP_ADMIN_EMAILS.has(normalizedEmail) && decoded.email_verified === true;
+
+    const syncedUser = db.mutate((store) => {
+      let existing = store.usuarios.find(
+        (u) => u.firebaseUid === decoded.uid || u.email.toLowerCase() === normalizedEmail
+      );
+
+      if (existing) {
+        existing.firebaseUid = decoded.uid;
+        if (decoded.email_verified) {
+          existing.emailVerificado = true;
+        }
+        if (isBootstrapAdmin) {
+          existing.rol = 'SUPER_ADMIN';
+        }
+      } else {
+        const assignedRol: RolUsuario = isBootstrapAdmin ? 'SUPER_ADMIN' : 'EMPRENDEDOR';
+        existing = {
+          id: `usr-${uuid().slice(0, 8)}`,
+          firebaseUid: decoded.uid,
+          nombre: (nombre || decoded.name || normalizedEmail.split('@')[0]).trim(),
+          email: normalizedEmail,
+          telefono: '',
+          telefonoCifrado: encryptPii(telefono?.trim() || 'Por definir'),
+          granja: granja?.trim() || 'Granja Independiente',
+          ubicacion: ubicacion?.trim() || 'México',
+          passwordHash: '',
+          rol: assignedRol,
+          emailVerificado: Boolean(decoded.email_verified),
+          creadoEn: new Date().toISOString(),
+        };
+        store.usuarios.push(existing);
+      }
+
+      recordAudit(store, {
+        usuarioId: existing.id,
+        email: normalizedEmail,
+        accion: 'LOGIN_FIREBASE_GOOGLE',
+        resultado: 'EXITO',
+        req,
+      });
+
+      return existing;
+    });
+
+    const token = signToken({
+      userId: syncedUser.id,
+      email: syncedUser.email,
+      rol: syncedUser.rol,
+      nombre: syncedUser.nombre,
+    });
+
+    res.json({
+      token,
+      usuario: sanitizeUser(syncedUser),
+    });
+  } catch (err) {
+    res.status(401).json({ error: 'No se pudo validar la sesión con Google: ' + (err as Error).message });
   }
 });
 
@@ -224,6 +377,13 @@ router.post('/auth/verify-email', async (req: Request, res: Response) => {
       targetUser.emailVerificado = true;
       const targetRec = s.verificaciones.find((v) => v.id === matchedId);
       if (targetRec) targetRec.usado = true;
+      recordAudit(s, {
+        usuarioId: userId,
+        email: targetUser.email,
+        accion: 'VERIFICAR_EMAIL',
+        resultado: 'EXITO',
+        req,
+      });
       return targetUser;
     });
 
@@ -363,12 +523,19 @@ router.post('/auth/reset-password', async (req: Request, res: Response) => {
       return;
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const passwordHash = await bcrypt.hash(newPassword, 12);
     db.mutate((s) => {
       const targetUser = s.usuarios.find((u) => u.id === userId);
       if (targetUser) targetUser.passwordHash = passwordHash;
       const targetRec = s.verificaciones.find((v) => v.id === matchedId);
       if (targetRec) targetRec.usado = true;
+      recordAudit(s, {
+        usuarioId: userId,
+        email: targetUser?.email,
+        accion: 'RESET_PASSWORD',
+        resultado: 'EXITO',
+        req,
+      });
     });
 
     res.json({ mensaje: 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.' });
