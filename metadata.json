@@ -1,0 +1,6 @@
+{
+  "name": "Créditos Pollos Keny",
+  "description": "Sistema integral de créditos para emprendedores avícolas y porcícolas con gestión administrativa, facturación PDF y seguimiento de pagos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
