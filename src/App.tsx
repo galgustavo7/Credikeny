@@ -9,6 +9,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AuthView } from './components/AuthView';
 import { AdminDashboard } from './components/AdminDashboard';
 import { EntrepreneurPortal } from './components/EntrepreneurPortal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { ToastBanner, type ToastMessage } from './components/ToastBanner';
 
 function AppShell() {
@@ -48,6 +49,7 @@ function AppShell() {
         <EntrepreneurPortal onNotify={notify} />
       )}
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+      <OfflineIndicator />
     </>
   );
 }

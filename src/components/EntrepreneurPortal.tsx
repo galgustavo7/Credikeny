@@ -26,6 +26,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { formatCurrency, formatDate, formatTipo } from '../lib/format';
 import { StatusText } from './StatusText';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeToggle } from './ThemeToggle';
 import type { Credito, MetodoPago, TipoCredito } from '../types';
 
@@ -263,6 +264,7 @@ export function EntrepreneurPortal({
         </nav>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          <PWAInstallButton compact />
           <button
             type="button"
             onClick={() => goTo('solicitar')}
@@ -285,7 +287,7 @@ export function EntrepreneurPortal({
       </header>
 
       {/* Mobile Compact Header */}
-      <header className="md:hidden px-5 pt-5 pb-2 flex items-center justify-between gap-4">
+      <header className="md:hidden px-5 pt-5 pb-2 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
             {usuario?.granja} · {usuario?.ubicacion}
@@ -295,14 +297,17 @@ export function EntrepreneurPortal({
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => goTo('niveles')}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#111619] border border-slate-200 dark:border-white/[0.12] text-xs font-semibold text-slate-900 dark:text-white shrink-0 min-h-[40px]"
-        >
-          <span className="w-4 h-4 rounded-full border-2 border-cyan-600 dark:border-[#14D4E4] inline-block" aria-hidden="true" />
-          <span className="font-mono tabular-nums">{nivelInfo.puntos} pts</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton compact />
+          <button
+            type="button"
+            onClick={() => goTo('niveles')}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#111619] border border-slate-200 dark:border-white/[0.12] text-xs font-semibold text-slate-900 dark:text-white shrink-0 min-h-[40px]"
+          >
+            <span className="w-4 h-4 rounded-full border-2 border-cyan-600 dark:border-[#14D4E4] inline-block" aria-hidden="true" />
+            <span className="font-mono tabular-nums">{nivelInfo.puntos} pts</span>
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 max-w-[1180px] w-full mx-auto px-4 sm:px-8 py-4 sm:py-8 space-y-7">

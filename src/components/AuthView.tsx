@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Eye, EyeOff, KeyRound, MailCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeToggle } from './ThemeToggle';
 
 type AuthMode = 'login' | 'register' | 'recovery';
@@ -202,7 +203,8 @@ export function AuthView({
 
       {/* Right Auth Workspace */}
       <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-10 lg:p-14 bg-white dark:bg-[#06090B] keny-top-aura relative">
-        <div className="absolute top-5 right-5 sm:top-8 sm:right-8">
+        <div className="absolute top-5 right-5 sm:top-8 sm:right-8 flex items-center gap-2">
+          <PWAInstallButton compact />
           <ThemeToggle
             showLabel
             className="border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#111619] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182024]"

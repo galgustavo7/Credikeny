@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { formatCurrency, formatDate, formatTipo } from '../lib/format';
 import { StatusText } from './StatusText';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeToggle } from './ThemeToggle';
 import type {
   Credito,
@@ -362,6 +363,7 @@ export function AdminDashboard({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <PWAInstallButton compact />
             <ThemeToggle className="lg:hidden border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#111619] text-slate-700 dark:text-slate-300" />
             {tab === 'tesoreria' ? (
               <button
